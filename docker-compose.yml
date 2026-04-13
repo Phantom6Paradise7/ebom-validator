@@ -1,0 +1,16 @@
+version: "3.8"
+services:
+  backend:
+    build: ./backend
+    ports:
+      - "8001:8001"
+    environment:
+      - TC_BASE_URL=${TC_BASE_URL}
+      - TC_USERNAME=${TC_USERNAME}
+      - TC_PASSWORD=${TC_PASSWORD}
+  frontend:
+    build: ./frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
