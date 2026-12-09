@@ -1,0 +1,20 @@
+name: Rule or preset request
+description: Suggest a new BOM check or support for another PLM export format.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What BOM problem should be caught?
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example rows (anonymised)
+      render: csv
+  - type: dropdown
+    id: system
+    attributes:
+      label: PLM / ERP system
+      options: [Teamcenter, Windchill, SAP, Agile, Arena, 3DEXPERIENCE, Odoo, Spreadsheet, Other]
