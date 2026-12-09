@@ -9,6 +9,7 @@ First release as an installable package.
 * Column presets for Teamcenter, Windchill, SAP and generic exports, with auto-detection.
 * Parents derived from level numbers in indented exports, including SAP `..2` style levels.
 * 14 rules covering structure, line data and release state.
+* Added rule `EBOM032` (`whitespace-in-part-number`) to flag spaces, tabs, and non-printable characters in part numbers.
 * Text, JSON, Markdown and SARIF output; CI-friendly exit codes.
 * GitHub Action and pre-commit hook.
 * Requires Python 3.10+ (3.9 reached end-of-life in October 2025).
