@@ -1,0 +1,10 @@
+{
+  "item_id": "BIKE-1", "revision": "A", "name": "Bicycle", "release_status": "Released",
+  "children": [
+    {"item_id": "BIKE-10", "revision": "A", "name": "Frame", "quantity": 1, "uom": "EA", "release_status": "Released", "find_number": "10"},
+    {"item_id": "BIKE-20", "revision": "A", "name": "Wheel", "quantity": 2, "uom": "EA", "release_status": "Released", "find_number": "20",
+     "children": [
+       {"item_id": "BIKE-21", "revision": "A", "name": "Spoke", "quantity": 32, "uom": "EA", "release_status": "In Work", "find_number": "10"}
+     ]}
+  ]
+}

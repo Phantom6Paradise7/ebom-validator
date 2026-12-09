@@ -1,0 +1,7 @@
+Item ID,Revision,Name,Parent,Find No,Quantity,UoM,Release Status
+TRK-100,A,Tractor Assembly,,,1,EA,Released
+TRK-110,B,Engine Module,TRK-100,10,1,EA,Released
+TRK-111,A,Cylinder Head,TRK-110,10,1,EA,Released
+TRK-112,C,Piston,TRK-110,20,4,EA,Released
+TRK-120,A,Cab Assembly,TRK-100,20,1,EA,Released
+TRK-121,A,Seat,TRK-120,10,1,EA,Released

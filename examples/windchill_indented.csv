@@ -1,0 +1,6 @@
+Level,Number,Version,Name,Line Number,Quantity,Unit,State
+0,WC-1000,A.1,Drone Frame,,1,ea,RELEASED
+1,WC-1100,A.2,Arm Assembly,10,4,ea,RELEASED
+2,WC-1110,B.1,Motor Mount,10,1,ea,INWORK
+2,WC-1120,A.1,Carbon Tube,20,abc,ea,RELEASED
+1,WC-1200,A.1,Flight Controller,20,1,ea,RELEASED

@@ -1,84 +1,166 @@
-# EBOM Validator
+# ebom-validator
 
-Automated Teamcenter EBOM structure validation tool that detects BOM integrity issues across complex multi-level assemblies.
+[![CI](https://github.com/VenuGarlapati26/ebom-validator/actions/workflows/ci.yml/badge.svg)](https://github.com/VenuGarlapati26/ebom-validator/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/ebom-validator.svg)](https://pypi.org/project/ebom-validator/)
+[![Python](https://img.shields.io/pypi/pyversions/ebom-validator.svg)](https://pypi.org/project/ebom-validator/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-## Problem Solved
-Engineers manually spent 4+ hours auditing BOM structures before every release — checking for missing relationships, incorrect release states, and orphaned parts. This tool reduced that to under 20 minutes (95% reduction).
+**A linter for engineering bills of materials.** Point it at a BOM export from
+Teamcenter, Windchill, SAP or a spreadsheet and it reports the structural and
+data problems that break releases: orphaned lines, circular references,
+duplicate find numbers, unreleased children under released assemblies,
+obsolete parts, bad quantities and missing units.
 
-## Features
-- ✅ Detects missing part-to-design relationships
-- ✅ Flags incorrect or incomplete release states
-- ✅ Identifies orphaned components with no valid parent
-- ✅ Real-time validation with job tracking
-- ✅ Audit history and statistics dashboard
-- ✅ Connects to Teamcenter REST API
+Zero runtime dependencies. Works as a CLI, a Python library, a GitHub Action
+and a pre-commit hook.
 
-## Tech Stack
-| Layer | Technology |
-|---|---|
-| Backend | Python, FastAPI |
-| Frontend | React.js |
-| Database | Azure SQL / SQLite |
-| PLM Integration | Teamcenter REST API |
-| Deployment | Docker |
-
-## Project Structure
-```
-ebom-validator/
-├── backend/
-│   ├── main.py          # FastAPI application
-│   └── requirements.txt
-├── frontend/
-│   └── src/
-│       └── App.jsx      # React dashboard
-├── docs/
-│   └── architecture.md
-└── README.md
+```text
+$ ebom-validator check examples/teamcenter_export.csv
+✖ ERROR   EBOM021 unreleased-under-released  row 4    TRK-111/A is 'In Work' but its parent TRK-110 is released.
+✖ ERROR   EBOM010 invalid-quantity           row 5    TRK-112/C has quantity 0.
+✖ ERROR   EBOM006 duplicate-find-number      row 6    Find no. 20 under TRK-110 is used by TRK-112, TRK-113.
+✖ ERROR   EBOM020 obsolete-component         row 8    TRK-121/A has obsolete status 'Obsolete'.
+✖ ERROR   EBOM002 orphan-line                row 10   TRK-130/A references parent 'TRK-999', which is not in the BOM.
+✖ ERROR   EBOM004 circular-reference         row 11   Circular reference: TRK-140 -> TRK-141 -> TRK-140
+⚠ WARNING EBOM011 missing-uom                row 6    TRK-113/A has no unit of measure.
+⚠ WARNING EBOM007 revision-conflict          row 8    TRK-121 is used at revisions A, B.
+...
+examples/teamcenter_export.csv: 11 lines checked, 6 error(s), 3 warning(s), 3 info
 ```
 
-## Quick Start
+## Why
 
-### Backend
+BOM audits before a release are usually done by hand in a spreadsheet. PLM
+systems enforce some rules, but exports get edited, merged and passed between
+teams and suppliers, and the errors show up later as wrong builds, MRP
+failures and ECO rework. `ebom-validator` makes those checks repeatable and
+lets you run them automatically, the same way code is linted.
+
+## Install
+
 ```bash
-cd backend
-pip install -r requirements.txt
-python main.py
-# API runs at http://localhost:8001
+pip install ebom-validator           # CSV, TSV, JSON
+pip install "ebom-validator[excel]"  # + .xlsx
 ```
 
-### Frontend
+Requires Python 3.9+.
+
+## Usage
+
+### CLI
+
 ```bash
-cd frontend
-npm install
-npm run dev
-# App runs at http://localhost:5173
+ebom-validator check bom.csv                       # auto-detects the export format
+ebom-validator check bom.xlsx --preset windchill   # force a column preset
+ebom-validator check bom.csv -f json -o report.json
+ebom-validator check bom.csv -f sarif -o bom.sarif # GitHub code scanning
+ebom-validator check bom.csv --fail-on warning     # stricter exit code for CI
+ebom-validator check bom.csv --disable EBOM022,missing-name
+ebom-validator check bom.csv --released-states "Released,Production" --allowed-uoms EA,KG,M
+ebom-validator rules                               # list every rule
 ```
 
-### Docker
-```bash
-docker-compose up
-```
+Exit codes: `0` clean, `1` issues at or above `--fail-on`, `2` the file could not be read.
 
-## Configuration
-Update `backend/main.py` with your Teamcenter server details:
+### Python
+
 ```python
-TC_BASE_URL = "http://your-teamcenter-server:4000/tc"
-TC_USERNAME = "your_username"
-TC_PASSWORD = "your_password"
+from ebom_validator import Config, load, validate
+
+bom = load("bom.csv")                      # or load_csv_text(...), load_json_data(...)
+report = validate(bom, Config(allowed_uoms=frozenset({"EA", "KG"})))
+
+print(report.errors, report.warnings)
+for issue in report.issues:
+    print(issue.severity.value, issue.rule_id, issue.item_id, issue.message)
 ```
 
-## API Endpoints
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | /api/validate | Start a new validation job |
-| GET | /api/validate/{job_id} | Get validation result |
-| GET | /api/history | Get audit history |
-| GET | /api/stats | Get overall statistics |
+### GitHub Action
 
-## Impact
-- **95% reduction** in BOM audit time (4 hours → 20 minutes)
-- **5,000+ parts** validated per run
-- Used in production for Fortune 500 automotive manufacturing programs
+```yaml
+- uses: VenuGarlapati26/ebom-validator@v0
+  with:
+    files: boms/*.csv
+    fail-on: error
+```
 
-## Author
-Venu Garlapati | PLM Engineer | linkedin.com/in/venugarlapati
+A Markdown summary of the issues is added to the job summary.
+
+### pre-commit
+
+```yaml
+repos:
+  - repo: https://github.com/VenuGarlapati26/ebom-validator
+    rev: v0.1.0
+    hooks:
+      - id: ebom-validator
+```
+
+## Supported inputs
+
+| Format | Notes |
+|---|---|
+| CSV / TSV | Delimiter is auto-detected (`,` `;` `\t` `\|`). |
+| JSON | A list of lines, `{"lines": [...]}`, or a nested tree with `children`. |
+| Excel `.xlsx` | Needs the `excel` extra. `--sheet` picks a sheet. |
+
+Columns are matched by name, case- and punctuation-insensitively. Presets map
+common export headers:
+
+| Preset | Example headers |
+|---|---|
+| `teamcenter` | `Item ID`, `Revision`, `Object Name`, `Find No.`, `bl_quantity`, `Release Status`, `bl_level_starting_0` |
+| `windchill` | `Number`, `Version`, `Name`, `Line Number`, `Quantity`, `Unit`, `State`, `Level` |
+| `sap` | `Component number`, `Explosion level` (`..2` style works), `Item`, `Component quantity`, `Component unit` |
+| `generic` | `item_id`/`part_number`, `parent`, `find_number`, `qty`, `uom`, `status` |
+
+Only a part number column is required. **Indented exports** that have a level
+column but no parent column are supported: parents are derived from the levels.
+Rules that need a column the export does not have are skipped, so you never get
+release-state noise from a file without a status column.
+
+## Rules
+
+| ID | Name | Severity | Checks |
+|---|---|---|---|
+| EBOM001 | missing-item-id | error | Line has no part number |
+| EBOM002 | orphan-line | error | Parent reference not found in the BOM |
+| EBOM003 | multiple-roots | warning | More than one top-level item |
+| EBOM004 | circular-reference | error | Assembly contains itself, directly or indirectly |
+| EBOM005 | duplicate-line | warning | Same child repeated under the same parent |
+| EBOM006 | duplicate-find-number | error | Two different children share a find number |
+| EBOM007 | revision-conflict | warning | Same item used at different revisions |
+| EBOM010 | invalid-quantity | error | Quantity missing, non-numeric, zero or negative |
+| EBOM011 | missing-uom | warning | Unit of measure missing or not in the allowed list |
+| EBOM012 | missing-name | info | No name/description |
+| EBOM013 | missing-design | error | No CAD/design data attached |
+| EBOM020 | obsolete-component | error | Obsolete/cancelled part in use |
+| EBOM021 | unreleased-under-released | error | Released parent with an unreleased child |
+| EBOM022 | unreleased-component | info | Part not in a released state |
+
+Released and obsolete status names are configurable. Teamcenter-style status
+lists such as `TCM Released, Approved` are understood.
+
+## Dashboard (optional)
+
+The repo also contains a FastAPI service and React dashboard that run the same
+rules against a live Teamcenter server (demo data is used if none is
+configured):
+
+```bash
+cp .env.example .env   # set TC_BASE_URL / TC_USERNAME / TC_PASSWORD
+docker-compose up      # API on :8001
+```
+
+## Contributing
+
+New rules, export presets and sample files from other PLM systems are very
+welcome. Adding a rule is one decorated function plus a test. See
+[CONTRIBUTING.md](CONTRIBUTING.md) and the issues labelled
+[`good first issue`](https://github.com/VenuGarlapati26/ebom-validator/labels/good%20first%20issue).
+
+Please anonymise any real BOM data before sharing it.
+
+## License
+
+MIT © Venu Garlapati

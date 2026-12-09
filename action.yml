@@ -1,0 +1,60 @@
+name: "EBOM Validator"
+description: "Lint engineering BOM exports (Teamcenter, Windchill, SAP, CSV/Excel/JSON) for orphans, cycles, release-state and quantity errors."
+author: "Venu Garlapati"
+branding:
+  icon: "check-square"
+  color: "blue"
+
+inputs:
+  files:
+    description: "Space-separated BOM files or globs to check."
+    required: true
+  preset:
+    description: "Column preset: auto, generic, teamcenter, windchill, sap."
+    default: "auto"
+  fail-on:
+    description: "Fail the job at this severity: error, warning, info, never."
+    default: "error"
+  disable:
+    description: "Comma-separated rule ids/names to skip."
+    default: ""
+  args:
+    description: "Extra arguments passed to `ebom-validator check`."
+    default: ""
+  version:
+    description: "ebom-validator version to install (default: the action's own ref)."
+    default: ""
+
+runs:
+  using: "composite"
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+    - name: Install ebom-validator
+      shell: bash
+      env:
+        EV_VERSION: ${{ inputs.version }}
+      run: |
+        if [ -n "$EV_VERSION" ]; then
+          pip install "ebom-validator[excel]==$EV_VERSION"
+        else
+          pip install "${{ github.action_path }}[excel]"
+        fi
+    - name: Validate BOMs
+      shell: bash
+      env:
+        EV_FILES: ${{ inputs.files }}
+        EV_PRESET: ${{ inputs.preset }}
+        EV_FAIL_ON: ${{ inputs.fail-on }}
+        EV_DISABLE: ${{ inputs.disable }}
+        EV_ARGS: ${{ inputs.args }}
+      run: |
+        set -o pipefail
+        disable=()
+        if [ -n "$EV_DISABLE" ]; then disable=(--disable "$EV_DISABLE"); fi
+        # shellcheck disable=SC2086
+        ebom-validator check $EV_FILES --preset "$EV_PRESET" --fail-on never -f markdown "${disable[@]}" $EV_ARGS \
+          >> "$GITHUB_STEP_SUMMARY" || true
+        # shellcheck disable=SC2086
+        ebom-validator check $EV_FILES --preset "$EV_PRESET" --fail-on "$EV_FAIL_ON" "${disable[@]}" $EV_ARGS

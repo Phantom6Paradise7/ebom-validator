@@ -9,10 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import List, Optional, Dict, Any
 import httpx
-import asyncio
-import json
+import os
 from datetime import datetime
 import uuid
+
+from ebom_validator import BOM, BOMLine, Config, validate
 
 app = FastAPI(
     title="EBOM Validator API",
@@ -22,8 +23,9 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
+    # Comma-separated list; defaults to the local dashboard only.
+    allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:3000").split(","),
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -31,9 +33,10 @@ app.add_middleware(
 # ─────────────────────────────────────────────
 # Configuration
 # ─────────────────────────────────────────────
-TC_BASE_URL = "http://your-teamcenter-server:4000/tc"
-TC_USERNAME = "infodba"
-TC_PASSWORD = "infodba"
+# Read from the environment (see .env.example). Never commit real credentials.
+TC_BASE_URL = os.getenv("TC_BASE_URL", "http://your-teamcenter-server:4000/tc")
+TC_USERNAME = os.getenv("TC_USERNAME", "")
+TC_PASSWORD = os.getenv("TC_PASSWORD", "")
 
 # In-memory store for demo (replace with Azure SQL / PostgreSQL in production)
 validation_results: Dict[str, Any] = {}
@@ -155,57 +158,45 @@ def generate_mock_bom(root_item_id: str) -> List[Dict]:
 
 
 # ─────────────────────────────────────────────
-# Validation Logic
+# Validation Logic — delegated to the ebom-validator package
 # ─────────────────────────────────────────────
-def check_release_states(parts: List[Dict]) -> List[BOMIssue]:
-    """Check for incorrect or incomplete release states."""
-    issues = []
-    invalid_states = ["In Work", "Obsolete"]
+def parts_to_bom(parts: List[Dict]) -> BOM:
+    """Convert fetched/mock parts into an ebom_validator BOM.
 
-    for part in parts:
-        if part.get("release_status") in invalid_states:
-            severity = "ERROR" if part["release_status"] == "Obsolete" else "WARNING"
-            issues.append(BOMIssue(
-                severity=severity,
-                issue_type="INVALID_RELEASE_STATE",
-                item_id=part["item_id"],
-                item_name=part["name"],
-                description=f"Part has release state '{part['release_status']}' which is not valid for production BOM",
-                recommendation=f"Review part {part['item_id']} and update release status to 'Released' or remove from BOM"
-            ))
-    return issues
-
-
-def check_missing_designs(parts: List[Dict]) -> List[BOMIssue]:
-    """Check for parts missing associated design/CAD datasets."""
-    issues = []
-    for part in parts:
-        if not part.get("has_design", True):
-            issues.append(BOMIssue(
-                severity="ERROR",
-                issue_type="MISSING_DESIGN",
-                item_id=part["item_id"],
-                item_name=part["name"],
-                description=f"Part '{part['name']}' has no associated CAD design dataset",
-                recommendation=f"Attach a CAD design file (NX, CATIA, etc.) to item {part['item_id']} before release"
-            ))
-    return issues
+    Mock data carries a level but no parent, so parents are derived from
+    levels in file order, the same way indented PLM exports are handled.
+    """
+    lines: List[BOMLine] = []
+    stack: Dict[int, str] = {}
+    for idx, part in enumerate(parts, start=1):
+        level = part.get("level")
+        parent = part.get("parent_id")
+        if parent is None and level is not None:
+            # mock data marks orphans explicitly; give them a dangling parent
+            parent = "UNKNOWN-PARENT" if part.get("is_orphan") else stack.get(level - 1)
+            stack[level] = part["item_id"]
+        lines.append(BOMLine(
+            item_id=part["item_id"],
+            name=part.get("name"),
+            parent_id=parent,
+            release_status=part.get("release_status"),
+            has_design=part.get("has_design"),
+            level=level,
+            row=idx,
+        ))
+    return BOM(lines=lines, source="teamcenter",
+               present_fields=frozenset({"name", "parent_id", "release_status", "has_design"}))
 
 
-def check_orphaned_parts(parts: List[Dict]) -> List[BOMIssue]:
-    """Check for orphaned components with no parent relationship."""
-    issues = []
-    for part in parts:
-        if part.get("is_orphan"):
-            issues.append(BOMIssue(
-                severity="WARNING",
-                issue_type="ORPHANED_COMPONENT",
-                item_id=part["item_id"],
-                item_name=part["name"],
-                description=f"Component '{part['name']}' appears to be orphaned with no valid parent BOM line",
-                recommendation=f"Verify BOM structure for {part['item_id']} — either attach to correct parent or remove"
-            ))
-    return issues
+def select_rules(request: "ValidationRequest") -> Config:
+    disabled = set()
+    if not request.check_release_states:
+        disabled |= {"EBOM020", "EBOM021", "EBOM022"}
+    if not request.check_missing_designs:
+        disabled.add("EBOM013")
+    if not request.check_orphans:
+        disabled.add("EBOM002")
+    return Config(disabled_rules=disabled)
 
 
 async def run_validation(job_id: str, request: ValidationRequest):
@@ -219,14 +210,19 @@ async def run_validation(job_id: str, request: ValidationRequest):
         # Fetch BOM structure
         parts = await get_bom_structure(request.item_id, request.revision, token)
 
-        # Run all checks
-        all_issues = []
-        if request.check_release_states:
-            all_issues.extend(check_release_states(parts))
-        if request.check_missing_designs:
-            all_issues.extend(check_missing_designs(parts))
-        if request.check_orphans:
-            all_issues.extend(check_orphaned_parts(parts))
+        # Run all checks via the ebom-validator rule engine
+        report = validate(parts_to_bom(parts), select_rules(request))
+        all_issues = [
+            BOMIssue(
+                severity=i.severity.value,
+                issue_type=i.rule_name.upper().replace("-", "_"),
+                item_id=i.item_id,
+                item_name=next((p.get("name", "") for p in parts if p["item_id"] == i.item_id), ""),
+                description=i.message,
+                recommendation=i.recommendation,
+            )
+            for i in report.issues
+        ]
 
         duration = (datetime.now() - start_time).total_seconds()
 
@@ -243,7 +239,7 @@ async def run_validation(job_id: str, request: ValidationRequest):
             timestamp=datetime.now().isoformat()
         )
 
-        validation_results[job_id] = result.dict()
+        validation_results[job_id] = result.model_dump()
         audit_history.append({
             "job_id": job_id,
             "item_id": request.item_id,

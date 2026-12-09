@@ -1,0 +1,7 @@
+- id: ebom-validator
+  name: ebom-validator
+  description: Lint engineering BOM exports before they are committed.
+  entry: ebom-validator check
+  language: python
+  files: '(?i)bom.*\.(csv|tsv|json|xlsx)$'
+  additional_dependencies: ["openpyxl>=3.1"]

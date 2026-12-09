@@ -1,0 +1,22 @@
+name: Bug report
+description: A rule gave a wrong result, or a file failed to load.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Include the command you ran and the output.
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Minimal BOM sample
+      description: A few anonymised rows (with the header) that reproduce it. Please don't paste real company data.
+      render: csv
+  - type: input
+    id: version
+    attributes:
+      label: ebom-validator version
+      placeholder: "ebom-validator --version"

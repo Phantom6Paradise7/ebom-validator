@@ -1,0 +1,59 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ebom-validator"
+dynamic = ["version"]
+description = "Lint engineering BOM exports (Teamcenter, Windchill, SAP, CSV/Excel/JSON) for orphans, cycles, release-state and quantity errors."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.9"
+authors = [{ name = "Venu Garlapati" }]
+keywords = ["bom", "ebom", "plm", "teamcenter", "windchill", "sap", "bill-of-materials", "validation", "lint", "manufacturing"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Intended Audience :: Manufacturing",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Topic :: Scientific/Engineering",
+  "Topic :: Software Development :: Quality Assurance",
+  "Typing :: Typed",
+]
+dependencies = []
+
+[project.optional-dependencies]
+excel = ["openpyxl>=3.1"]
+dev = ["pytest>=7", "pytest-cov", "ruff", "openpyxl>=3.1", "build"]
+
+[project.scripts]
+ebom-validator = "ebom_validator.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/VenuGarlapati26/ebom-validator"
+Issues = "https://github.com/VenuGarlapati26/ebom-validator/issues"
+Changelog = "https://github.com/VenuGarlapati26/ebom-validator/blob/main/CHANGELOG.md"
+
+[tool.hatch.version]
+path = "src/ebom_validator/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ebom_validator"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B"]
+ignore = ["E731"]
+
+[tool.ruff.lint.per-file-ignores]
+"src/ebom_validator/__init__.py" = ["E402"]
