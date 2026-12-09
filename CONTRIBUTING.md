@@ -49,7 +49,7 @@ sample under `examples/`, and add a `detect_preset` test.
 ## Pull requests
 
 * Keep PRs small and focused: one rule, one preset or one fix.
-* CI must pass (tests on Python 3.9 to 3.13, ruff, package build).
+* CI must pass (tests on Python 3.10 to 3.13, ruff, package build).
 * Describe what BOM problem the change catches and how you tested it.
 
 ## Code of conduct

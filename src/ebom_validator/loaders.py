@@ -271,7 +271,7 @@ def load_excel(path: Union[str, Path], preset: str = "auto", sheet: Optional[str
     ws = wb[sheet] if sheet else wb.active
     rows_iter = ws.iter_rows(values_only=True)
     headers = [str(h) if h is not None else f"col{i}" for i, h in enumerate(next(rows_iter, []))]
-    rows = [dict(zip(headers, r)) for r in rows_iter]
+    rows = [dict(zip(headers, r, strict=False)) for r in rows_iter]  # short rows are fine
     return rows_to_bom(rows, headers, preset=preset, column_map=column_map, source=str(path))
 
 

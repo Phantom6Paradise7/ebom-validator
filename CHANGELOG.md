@@ -11,4 +11,5 @@ First release as an installable package.
 * 14 rules covering structure, line data and release state.
 * Text, JSON, Markdown and SARIF output; CI-friendly exit codes.
 * GitHub Action and pre-commit hook.
+* Requires Python 3.10+ (3.9 reached end-of-life in October 2025).
 * FastAPI backend now uses the package rule engine, and Teamcenter credentials come from environment variables.
