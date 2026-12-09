@@ -43,7 +43,7 @@ pip install ebom-validator           # CSV, TSV, JSON
 pip install "ebom-validator[excel]"  # + .xlsx
 ```
 
-Requires Python 3.9+.
+Requires Python 3.10+.
 
 ## Usage
 
