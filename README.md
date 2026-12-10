@@ -137,6 +137,7 @@ release-state noise from a file without a status column.
 | EBOM020 | obsolete-component | error | Obsolete/cancelled part in use |
 | EBOM021 | unreleased-under-released | error | Released parent with an unreleased child |
 | EBOM022 | unreleased-component | info | Part not in a released state |
+| EBOM031 | level-jump | error | An indented line is more than one level deeper than the preceding line |
 | EBOM032 | whitespace-in-part-number | warning | Part number contains whitespace or non-printable characters |
 
 Released and obsolete status names are configurable. Teamcenter-style status
@@ -150,8 +151,10 @@ configured):
 
 ```bash
 cp .env.example .env   # set TC_BASE_URL / TC_USERNAME / TC_PASSWORD
-docker-compose up      # API on :8001
+docker-compose up      # API on :8001, dashboard on :3000
 ```
+
+Set `VITE_API_URL` to point the dashboard at an API running somewhere else.
 
 ## Contributing
 
@@ -161,6 +164,17 @@ welcome. Adding a rule is one decorated function plus a test. See
 [`good first issue`](https://github.com/VenuGarlapati26/ebom-validator/labels/good%20first%20issue).
 
 Please anonymise any real BOM data before sharing it.
+
+## Contributors
+
+Thanks to everyone who has improved ebom-validator:
+
+| Contributor | Contribution |
+|---|---|
+| [@Tejaa11](https://github.com/Tejaa11) | `EBOM031` level-jump rule for indented exports ([#34](https://github.com/VenuGarlapati26/ebom-validator/pull/34)) |
+| [@rishav-raj-genx](https://github.com/rishav-raj-genx) | Multi-stage frontend Dockerfile with configurable API URL ([#33](https://github.com/VenuGarlapati26/ebom-validator/pull/33)) |
+
+Your name could be next. Pick any [`good first issue`](https://github.com/VenuGarlapati26/ebom-validator/labels/good%20first%20issue).
 
 ## License
 
